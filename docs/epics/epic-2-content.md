@@ -7,9 +7,10 @@ preparing the system for federated content exchange.
 ---
 
 ## Features
-- Create text-based posts
-- View a local chronological feed
-- Delete own posts
+- **US2.1: Create text-based posts** (Implemented)
+- **US2.2: View a local chronological feed** (Worked/Fixed: Added private account filtering)
+- **US2.3: Delete own posts** (Implemented)
+- **US2.4: Likes and Comments** (Worked: Implemented social interactions)
 
 ---
 

@@ -7,10 +7,13 @@ server instance while preserving privacy and security.
 ---
 
 ## User Stories
-- User registration
-- Secure login and logout
-- Profile viewing and editing
-- Account deactivation
+- **US1.1: User registration** (Implemented)
+- **US1.2 / US1.8: Secure login and logout** (Worked/Fixed: Added 2FA & Multi-account switching)
+- **US1.4: Profile viewing** (Implemented)
+- **US1.3: Profile editing** (Implemented)
+- **US1.5: Account deactivation** (Implemented)
+- **US1.6: Password management** (Worked: Added Forgot/Reset Password flow)
+- **US1.7: Activity tracking** (Implemented)
 
 ---
 

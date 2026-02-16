@@ -107,7 +107,7 @@ frontend/
     │   ├── store/
     │   └── types/
     │
-    ├── reports/            ← Epic 4: Moderation & Safety
+    ├── moderation-safety/  ← Epic 4: Moderation & Safety
     │   ├── pages/
     │   ├── api/
     │   ├── store/
@@ -140,8 +140,7 @@ Federated-Decentralized-Social-Networking-Platform/
 │   │   ├── identity/        # ✅ Epic 1: Identity (DONE)
 │   │   ├── content_sharing/ # 🔄 Epic 2: Content Sharing
 │   │   ├── federation/      # 🔄 Epic 3: Federation
-│   │   ├── safety/          # 🔄 Epic 4: Safety
-│   │   └── reports/         # 🔄 Epic 5: Reports
+│   │   ├── safety/          # ✅ Epic 4: Moderation & Safety (DONE)
 │   └── main.go
 │
 ├── frontend/
@@ -156,8 +155,7 @@ Federated-Decentralized-Social-Networking-Platform/
 │       ├── identity/       # ✅ Epic 1 (DONE)
 │       ├── content-sharing/# 🔄 Epic 2
 │       ├── federation/     # 🔄 Epic 3
-│       ├── reports/        # 🔄 Epic 4
-│       └── safety/         # 🔄 Epic 5
+│       └── moderation-safety/ # ✅ Epic 4 (DONE)
 │
 ├── docs/                    # Documentation
 │   ├── EPIC1_IDENTITY.md
