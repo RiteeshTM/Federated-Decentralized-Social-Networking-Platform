@@ -26,8 +26,9 @@ This approach was chosen to:
 ---
 
 ## Phase 1 Implementation
-- Two-instance federation demo
-- REST endpoint for receiving federated posts
-- No bidirectional consistency guarantees
+- **US3.1: Two-instance federation demo** (Worked: Multi-instance Docker setup)
+- **US3.2: REST endpoint for receiving federated posts** (Implemented)
+- **US3.3: Remote User Resolution** (Worked: Resolve remote handles @user@instance)
+- **US3.4: Cross-instance following** (Implemented)
 
 ---
