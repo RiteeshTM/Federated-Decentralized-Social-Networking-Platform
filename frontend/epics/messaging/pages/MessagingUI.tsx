@@ -75,6 +75,10 @@ const MessagingUI: React.FC = () => {
         id: string | null;
     }>({ isOpen: false, type: 'message', id: null });
 
+    // Resizable sidebar state
+    const [sidebarWidth, setSidebarWidth] = useState(340);
+    const [isDragging, setIsDragging] = useState(false);
+
     // Track if it's the first load of messages for a conversation to scroll instantly
     const isInitialLoad = useRef(true);
 
@@ -88,7 +92,7 @@ const MessagingUI: React.FC = () => {
         // WebSocket Connection Setup
         if (!token) return;
 
-        const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8080';
+        const apiUrl = localStorage.getItem('active_community_url') || import.meta.env.VITE_API_URL || 'http://localhost:8080';
         const wsProtocol = apiUrl.startsWith('https') ? 'wss' : 'ws';
         const wsUrl = `${apiUrl.replace(/^http[s]?:\/\//, '')}/ws?token=${token}`;
         const socketUrl = `${wsProtocol}://${wsUrl}`;
@@ -172,6 +176,35 @@ const MessagingUI: React.FC = () => {
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, []);
+
+    // Sidebar resize handlers
+    useEffect(() => {
+        const handleMouseMove = (e: MouseEvent) => {
+            if (!isDragging) return;
+            let newWidth = e.clientX;
+            if (newWidth < 250) newWidth = 250;
+            if (newWidth > window.innerWidth - 350) newWidth = window.innerWidth - 350;
+            setSidebarWidth(newWidth);
+        };
+
+        const handleMouseUp = () => {
+            setIsDragging(false);
+        };
+
+        if (isDragging) {
+            document.addEventListener('mousemove', handleMouseMove);
+            document.addEventListener('mouseup', handleMouseUp);
+            document.body.style.userSelect = 'none'; // Prevent text selection while dragging
+        } else {
+            document.body.style.userSelect = '';
+        }
+
+        return () => {
+            document.removeEventListener('mousemove', handleMouseMove);
+            document.removeEventListener('mouseup', handleMouseUp);
+            document.body.style.userSelect = '';
+        };
+    }, [isDragging]);
 
     const handleDeleteMessage = async (messageId: string) => {
         try {
@@ -436,14 +469,33 @@ const MessagingUI: React.FC = () => {
     }
 
     return (
-        <div className="flex h-[calc(100vh-64px)] overflow-hidden bg-background border-t shadow-none">
-            {/* Conversation List */}
-            <div className={cn(
-                "w-full md:w-80 border-r flex flex-col transition-all duration-300",
-                (selectedConversation || isNewChat) && "hidden md:flex"
-            )}>
-                <div className="p-4 border-b flex justify-between items-center bg-card">
-                    <h2 className="text-xl font-bold font-display">Messages</h2>
+        <div className="flex h-[calc(100vh-64px)] overflow-hidden relative border-t border-white/5 bg-background">
+            {/* Background mesh glow to give glass elements depth */}
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-primary/10 via-background to-background pointer-events-none" />
+
+            {/* Conversation List Sidebar */}
+            <div
+                className={cn(
+                    "w-full md:w-[var(--sidebar-width)] border-r border-black/5 dark:border-white/5 flex flex-col relative z-40 glass-card bg-background/20 backdrop-blur-3xl shadow-[4px_0_24px_-10px_rgba(0,0,0,0.5)] flex-shrink-0",
+                    !isDragging && "transition-all duration-300",
+                    (selectedConversation || isNewChat) && "hidden md:flex"
+                )}
+                style={{ '--sidebar-width': `${sidebarWidth}px` } as React.CSSProperties}
+            >
+                {/* Drag Handle */}
+                <div
+                    className="hidden md:block absolute right-[-3px] top-0 bottom-0 w-[6px] cursor-col-resize z-50 hover:bg-primary/50 active:bg-primary transition-colors"
+                    onMouseDown={(e) => {
+                        e.preventDefault();
+                        setIsDragging(true);
+                    }}
+                />
+
+                {/* Subtle Sidebar Inner Gradient */}
+                <div className="absolute inset-0 bg-gradient-to-b from-primary/5 via-transparent to-transparent pointer-events-none" />
+
+                <div className="p-5 border-b border-white/5 flex justify-between items-center bg-transparent relative z-20">
+                    <h2 className="text-xl font-bold font-display text-transparent bg-clip-text bg-gradient-to-r from-foreground to-foreground/70">Messages</h2>
                     <Button
                         variant="ghost"
                         size="icon"
@@ -456,13 +508,23 @@ const MessagingUI: React.FC = () => {
 
                 <ScrollArea className="flex-1">
                     {safeConversations.length === 0 ? (
-                        <div className="p-10 text-center opacity-50 flex flex-col items-center">
-                            <Smile className="w-12 h-12 mb-4 text-muted-foreground" />
-                            <p className="text-sm font-medium">No messages yet</p>
-                            <Button variant="link" onClick={() => setShowSearch(true)}>Start a conversation</Button>
+                        <div className="p-10 text-center flex flex-col items-center">
+                            <motion.div
+                                initial={{ scale: 0.8, opacity: 0 }}
+                                animate={{ scale: 1, opacity: 1 }}
+                                className="w-16 h-16 bg-gradient-to-tr from-primary/20 to-primary/5 rounded-full flex items-center justify-center mb-4 shadow-glow"
+                            >
+                                <MessageSquare className="w-8 h-8 text-primary" />
+                            </motion.div>
+                            <p className="text-sm font-bold text-foreground mb-1">No messages yet</p>
+                            <p className="text-xs text-muted-foreground mb-4">Connect with your community.</p>
+                            <Button className="rounded-full shadow-glow bg-primary hover:bg-primary/90 text-primary-foreground font-bold" onClick={() => setShowSearch(true)}>Start a chat</Button>
                         </div>
                     ) : (
-                        <div className="py-2">
+                        <div className="py-6 px-2 relative space-y-6">
+                            {/* The Stream Line */}
+                            <div className="absolute left-[38px] top-6 bottom-6 w-px bg-gradient-to-b from-transparent via-black/10 dark:via-white/10 to-transparent z-0" />
+
                             {safeConversations.map((conv) => {
                                 if (!conv) return null;
                                 const other = getOtherParticipant(conv.participants);
@@ -475,48 +537,69 @@ const MessagingUI: React.FC = () => {
                                             setIsNewChat(false);
                                             setNewChatUser(null);
                                         }}
-                                        className={cn(
-                                            "flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors border-l-4",
-                                            isSelected
-                                                ? "bg-primary/5 border-primary"
-                                                : "border-transparent hover:bg-secondary/50"
-                                        )}
+                                        className="relative flex items-start gap-4 px-2 group cursor-pointer z-10"
                                     >
-                                        <div className="relative">
-                                            <Avatar className="w-12 h-12 border border-border/50">
+                                        {/* Avatar on the stream */}
+                                        <div className={cn(
+                                            "relative z-10 flex-shrink-0 transition-transform duration-300",
+                                            isSelected ? "scale-110" : "group-hover:scale-105"
+                                        )}>
+                                            {isSelected && (
+                                                <div className="absolute inset-0 bg-primary/40 blur-xl rounded-full z-0" />
+                                            )}
+                                            <Avatar className={cn(
+                                                "w-10 h-10 border-2 relative z-10",
+                                                isSelected ? "border-primary shadow-[0_0_15px_rgba(var(--primary-rgb),0.5)]" : "border-background ring-1 ring-white/10"
+                                            )}>
                                                 <AvatarImage src={other.avatar_url} />
-                                                <AvatarFallback>{(other.username || 'U')[0].toUpperCase()}</AvatarFallback>
+                                                <AvatarFallback className="bg-secondary/80 backdrop-blur-md">{(other.username || 'U')[0].toUpperCase()}</AvatarFallback>
                                             </Avatar>
                                         </div>
-                                        <div className="flex-1 min-w-0">
-                                            <div className="flex justify-between items-start mb-0.5">
+
+                                        {/* Conversation Details */}
+                                        <div className={cn(
+                                            "flex-1 min-w-0 pb-4 relative",
+                                            "border-l-2 pl-4 transition-all duration-300",
+                                            isSelected ? "border-primary/50" : "border-white/5 group-hover:border-white/20"
+                                        )}>
+                                            {/* Ambient glow matching chat UI */}
+                                            {isSelected && (
+                                                <div className="absolute top-1/2 -left-4 -translate-y-1/2 w-[120%] h-[150%] bg-gradient-to-r from-primary/10 via-primary/5 to-transparent blur-2xl -z-10 mix-blend-screen pointer-events-none rounded-r-3xl" />
+                                            )}
+
+                                            <div className="flex justify-between items-start mb-1">
                                                 <div className="flex flex-col min-w-0">
                                                     <span className={cn(
-                                                        "font-semibold text-sm truncate",
+                                                        "font-bold text-[14px] truncate transition-colors",
+                                                        isSelected ? "text-primary" : "text-foreground/90 group-hover:text-foreground",
                                                         (other.is_deleted || other.is_deactivated) && "italic text-muted-foreground"
                                                     )}>
                                                         {other.is_deactivated ? "Nexus User" : (other.display_name || other.username)}
                                                     </span>
                                                     {other.community_name && (
-                                                        <span className="text-[10px] text-muted-foreground font-medium truncate">
+                                                        <span className="text-[9px] text-muted-foreground font-bold tracking-widest uppercase truncate opacity-70">
                                                             from {other.community_name}
                                                         </span>
                                                     )}
                                                 </div>
-                                                <span className="text-[10px] text-muted-foreground whitespace-nowrap mt-1">
+                                                <span className={cn(
+                                                    "text-[10px] font-bold tracking-widest uppercase whitespace-nowrap mt-1",
+                                                    isSelected ? "text-primary/70" : "text-muted-foreground/40 text-foreground"
+                                                )}>
                                                     {conv.last_message && safeFormat(conv.last_message.created_at, 'HH:mm')}
                                                 </span>
                                             </div>
-                                            <div className="flex justify-between items-center gap-2">
+
+                                            <div className="flex justify-between items-start gap-3 mt-1.5">
                                                 <p className={cn(
-                                                    "text-xs truncate flex-1",
-                                                    conv.unread_count && conv.unread_count > 0 ? "font-bold text-foreground" : "text-muted-foreground"
+                                                    "text-[13px] leading-snug truncate flex-1 transition-colors mix-blend-normal",
+                                                    isSelected ? "text-foreground" : (conv.unread_count && conv.unread_count > 0 ? "font-semibold text-foreground" : "text-muted-foreground/70")
                                                 )}>
                                                     {conv.last_message?.content || "Start messaging..."}
                                                 </p>
                                                 {conv.unread_count !== undefined && conv.unread_count > 0 && (
-                                                    <span className="bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-[18px] text-center flex items-center justify-center h-[18px]">
-                                                        {conv.unread_count}
+                                                    <span className="bg-primary/20 text-primary border border-primary/30 shadow-[0_0_10px_rgba(var(--primary-rgb),0.3)] text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center justify-center">
+                                                        {conv.unread_count} new
                                                     </span>
                                                 )}
                                             </div>
@@ -531,13 +614,13 @@ const MessagingUI: React.FC = () => {
 
             {/* Chat Window */}
             <div className={cn(
-                "flex-1 flex flex-col bg-card/30 backdrop-blur-sm relative",
+                "flex-1 flex flex-col relative z-20 bg-transparent shadow-2xl",
                 (!selectedConversation && !isNewChat) && "hidden md:flex justify-center items-center text-muted-foreground p-12"
             )}>
                 {(selectedConversation || isNewChat) ? (
                     <>
                         {/* Chat Header */}
-                        <div className="p-4 border-b flex items-center justify-between bg-card">
+                        <div className="p-4 border-b border-white/5 flex items-center justify-between bg-card/40 backdrop-blur-xl sticky top-0 z-30 shadow-sm">
                             <div className="flex items-center gap-3">
                                 <Button
                                     variant="ghost"
@@ -599,7 +682,7 @@ const MessagingUI: React.FC = () => {
                                     <Loader2 className="w-5 h-5 animate-spin" />
                                 </div>
                             ) : (
-                                <div className="space-y-4 pb-4">
+                                <div className="space-y-2 pb-8 relative w-full max-w-5xl mx-auto px-4 lg:px-6 before:absolute before:inset-y-0 before:left-1/2 before:-translate-x-1/2 before:w-px before:bg-gradient-to-b before:from-transparent before:via-black/5 dark:before:via-white/5 before:to-transparent">
                                     {(messages || []).map((msg, idx) => {
                                         if (!msg) return null;
                                         const isMine = msg.sender_id === currentUser?.id;
@@ -612,55 +695,62 @@ const MessagingUI: React.FC = () => {
                                             <React.Fragment key={msg.id || idx}>
                                                 {/* Date Separator */}
                                                 {showDateSeparator && (
-                                                    <div className="flex items-center justify-center my-6">
-                                                        <div className="px-3 py-1 bg-secondary/50 rounded-full text-xs font-medium text-muted-foreground">
+                                                    <div className="flex items-center justify-center my-10 relative z-10">
+                                                        <div className="px-5 py-1.5 bg-background/60 backdrop-blur-xl rounded-full text-[10px] font-display font-medium tracking-[0.2em] text-muted-foreground uppercase border border-white/5 shadow-inner">
                                                             {getMessageDateLabel(msg.created_at)}
                                                         </div>
                                                     </div>
                                                 )}
 
-                                                <div
+                                                <motion.div
+                                                    initial={{ opacity: 0, y: 15, filter: 'blur(8px)' }}
+                                                    animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                                                    transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
                                                     className={cn(
-                                                        "flex flex-col group relative",
-                                                        isMine ? "items-end" : "items-start",
-                                                        sameSenderAsPrev ? "mt-1" : "mt-4"
+                                                        "flex group relative w-full items-start gap-6",
+                                                        sameSenderAsPrev ? "mt-1" : "mt-8",
+                                                        isMine ? "flex-row-reverse" : "flex-row"
                                                     )}
                                                 >
-                                                    <div className="flex items-center gap-2 max-w-[80%]">
+                                                    {/* Subtle Avatar for non-mine if not same sender - drifting in the current */}
+                                                    {!isMine && !sameSenderAsPrev ? (
+                                                        <Avatar className="w-8 h-8 shrink-0 mt-1 ring-1 ring-primary/20 bg-background/50 shadow-[0_0_15px_rgba(var(--primary-rgb),0.2)]">
+                                                            <AvatarImage src={getOtherParticipant(selectedConversation!.participants).avatar_url} />
+                                                            <AvatarFallback className="text-xs">{getOtherParticipant(selectedConversation!.participants).username[0]?.toUpperCase()}</AvatarFallback>
+                                                        </Avatar>
+                                                    ) : !isMine && sameSenderAsPrev ? (
+                                                        <div className="w-8 shrink-0" />
+                                                    ) : null}
+
+                                                    {/* The Current (Text block) */}
+                                                    <div className={cn(
+                                                        "flex-1 min-w-0 relative max-w-[85%]",
+                                                        isMine ? "flex flex-col items-end text-right" : "flex flex-col items-start text-left"
+                                                    )}>
+                                                        {/* Ambient Background Glow for "Mine" - flows behind text */}
                                                         {isMine && (
-                                                            <DropdownMenu>
-                                                                <DropdownMenuTrigger asChild>
-                                                                    <Button
-                                                                        variant="ghost"
-                                                                        size="icon"
-                                                                        className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
-                                                                    >
-                                                                        <MoreVertical className="w-3 h-3" />
-                                                                    </Button>
-                                                                </DropdownMenuTrigger>
-                                                                <DropdownMenuContent align="end">
-                                                                    <DropdownMenuItem
-                                                                        className="text-destructive cursor-pointer"
-                                                                        onClick={() => msg.id && setDeleteDialog({ isOpen: true, type: 'message', id: msg.id })}
-                                                                    >
-                                                                        <Trash2 className="w-3 h-3 mr-2" />
-                                                                        Delete
-                                                                    </DropdownMenuItem>
-                                                                </DropdownMenuContent>
-                                                            </DropdownMenu>
+                                                            <div className="absolute top-1/2 -right-4 -translate-y-1/2 w-[120%] h-[150%] bg-gradient-to-l from-primary/10 via-primary/5 to-transparent blur-2xl -z-10 mix-blend-screen pointer-events-none rounded-full" />
                                                         )}
+
+                                                        {/* Ambient Background Glow for "Theirs" */}
+                                                        {!isMine && (
+                                                            <div className="absolute top-1/2 -left-4 -translate-y-1/2 w-[120%] h-[150%] bg-gradient-to-r from-accent/10 via-accent/5 to-transparent blur-2xl -z-10 mix-blend-screen pointer-events-none rounded-full" />
+                                                        )}
+
                                                         <div className={cn(
-                                                            "px-4 py-2.5 rounded-2xl text-sm shadow-sm",
+                                                            "relative z-10 text-[15px] leading-relaxed tracking-wide group-hover:text-foreground transition-colors mix-blend-normal",
                                                             isMine
-                                                                ? "bg-primary text-primary-foreground rounded-tr-none"
-                                                                : "bg-secondary text-secondary-foreground rounded-tl-none"
+                                                                ? "text-foreground/90 pr-4 border-r-2 border-primary/20"
+                                                                : "text-foreground/80 pl-4 border-l-2 border-accent/20"
                                                         )}>
+                                                            {/* Media Rendering */}
                                                             {msg.type === 'image' && msg.media_url && (
-                                                                <div className="mb-2 rounded-lg overflow-hidden border border-white/20">
+                                                                <div className={cn("mb-3 rounded-2xl overflow-hidden border border-white/10 shadow-2xl relative group/img cursor-pointer", isMine ? "ml-auto" : "mr-auto")} onClick={() => window.open(msg.media_url?.startsWith('http') ? msg.media_url : `${import.meta.env.VITE_API_URL}${msg.media_url}`)}>
+                                                                    <div className="absolute inset-0 bg-primary/20 mix-blend-overlay opacity-0 group-hover/img:opacity-100 transition-opacity pointer-events-none" />
                                                                     <img
                                                                         src={msg.media_url.startsWith('http') ? msg.media_url : `${import.meta.env.VITE_API_URL}${msg.media_url}`}
                                                                         alt="attachment"
-                                                                        className="max-w-full h-auto max-h-60 object-cover"
+                                                                        className="max-w-[280px] w-full h-auto max-h-80 object-cover"
                                                                         onError={(e) => (e.currentTarget.src = "/placeholder-image.png")}
                                                                     />
                                                                 </div>
@@ -670,41 +760,63 @@ const MessagingUI: React.FC = () => {
                                                                     href={msg.media_url?.startsWith('http') ? msg.media_url : `${import.meta.env.VITE_API_URL}${msg.media_url}`}
                                                                     target="_blank"
                                                                     rel="noopener noreferrer"
-                                                                    className="flex items-center gap-2 p-2 bg-black/10 rounded-lg mb-2 hover:bg-black/20 transition-colors"
+                                                                    className={cn("inline-flex items-center gap-3 px-4 py-3 bg-secondary/20 backdrop-blur-md rounded-2xl mb-3 hover:bg-secondary/40 transition-all border border-white/5", isMine ? "ml-auto" : "mr-auto")}
                                                                 >
-                                                                    <FileText className="w-5 h-5" />
-                                                                    <span className="text-xs truncate max-w-[150px]">{msg.file_name || 'Download file'}</span>
+                                                                    <div className="p-2 bg-primary/10 rounded-xl">
+                                                                        <FileText className="w-4 h-4 text-primary" />
+                                                                    </div>
+                                                                    <span className="text-sm font-medium truncate max-w-[200px]">{msg.file_name || 'Download file'}</span>
                                                                 </a>
                                                             )}
-                                                            {msg.content}
+
+                                                            <p className={cn("break-words", isMine ? "text-foreground/90 font-medium" : "text-foreground/80")}>
+                                                                {msg.content}
+                                                            </p>
+
+                                                            {/* Flow Details & Actions */}
+                                                            <div className={cn(
+                                                                "flex items-center gap-3 mt-1.5 opacity-0 group-hover:opacity-100 transition-opacity duration-300",
+                                                                isMine ? "justify-end pr-1" : "justify-start pl-1"
+                                                            )}>
+                                                                {isMine && (
+                                                                    <Button
+                                                                        variant="ghost"
+                                                                        size="icon"
+                                                                        className="h-5 w-5 hover:bg-destructive/10 hover:text-destructive rounded-full"
+                                                                        onClick={() => msg.id && setDeleteDialog({ isOpen: true, type: 'message', id: msg.id })}
+                                                                    >
+                                                                        <Trash2 className="w-3 h-3" />
+                                                                    </Button>
+                                                                )}
+                                                                <span className="text-[9px] text-muted-foreground/40 font-bold tracking-widest uppercase">
+                                                                    {safeFormat(msg.created_at, 'h:mm a')}
+                                                                </span>
+                                                            </div>
                                                         </div>
                                                     </div>
-                                                    <span className="text-[10px] text-muted-foreground mt-1 px-1">
-                                                        {safeFormat(msg.created_at, 'h:mm a')}
-                                                    </span>
-                                                </div>
+                                                </motion.div>
                                             </React.Fragment>
                                         );
                                     })}
-                                    <div ref={messagesEndRef} />
+                                    <div ref={messagesEndRef} className="h-6" />
                                 </div>
                             )}
                         </ScrollArea>
 
                         {/* Input Area */}
                         {!isNewChat && (getOtherParticipant(selectedConversation!.participants).is_deleted || getOtherParticipant(selectedConversation!.participants).is_deactivated) ? (
-                            <div className="p-4 border-t bg-card text-center text-muted-foreground text-sm py-6 bg-secondary/20">
+                            <div className="p-4 border-none bg-transparent text-center text-muted-foreground text-sm py-6">
                                 {getOtherParticipant(selectedConversation!.participants).is_deactivated
                                     ? "This account is deactivated"
                                     : "This account doesnt exist anymore"}
                             </div>
                         ) : (
-                            <div className="p-4 py-6 border-t bg-card">
+                            <div className="p-4 pb-8 bg-gradient-to-t from-background via-background/80 to-transparent w-full flex-shrink-0 relative z-40">
                                 {selectedMedia && (
                                     <motion.div
                                         initial={{ opacity: 0, y: 10 }}
                                         animate={{ opacity: 1, y: 0 }}
-                                        className="mb-3 flex items-center gap-3 p-2 bg-secondary/30 rounded-xl border border-border"
+                                        className="mb-4 flex items-center gap-3 p-3 bg-secondary/80 backdrop-blur-2xl rounded-2xl border border-border shadow-2xl max-w-2xl mx-auto w-full"
                                     >
                                         {selectedMedia.type === 'image' ? (
                                             <img src={selectedMedia.preview} className="w-12 h-12 rounded-lg object-cover" />
@@ -721,7 +833,7 @@ const MessagingUI: React.FC = () => {
                                             type="button"
                                             variant="ghost"
                                             size="icon"
-                                            className="h-7 w-7 rounded-full"
+                                            className="h-7 w-7 rounded-full bg-black/20 hover:bg-black/40 text-white"
                                             onClick={() => setSelectedMedia(null)}
                                         >
                                             <Smile className="w-4 h-4 rotate-45" />
@@ -729,7 +841,7 @@ const MessagingUI: React.FC = () => {
                                     </motion.div>
                                 )}
 
-                                <form onSubmit={handleSendMessage} className="flex items-center gap-2 max-w-full">
+                                <form onSubmit={handleSendMessage} className="flex items-center gap-2 max-w-3xl mx-auto w-full bg-card/80 backdrop-blur-2xl border border-white/10 rounded-full pl-2 pr-1.5 py-1.5 shadow-[0_0_40px_-10px_rgba(0,0,0,0.5)] transition-all focus-within:ring-2 focus-within:ring-primary/30 focus-within:shadow-[var(--shadow-glow)] focus-within:bg-card/95 focus-within:border-primary/50 relative">
                                     <div className="flex-shrink-0">
                                         <input
                                             type="file"
@@ -741,14 +853,14 @@ const MessagingUI: React.FC = () => {
                                             type="button"
                                             variant="ghost"
                                             size="icon"
-                                            className="rounded-full h-10 w-10 text-muted-foreground hover:bg-secondary hover:text-primary transition-all p-0 flex items-center justify-center border-none shadow-none"
+                                            className="rounded-full h-10 w-10 text-muted-foreground hover:bg-secondary hover:text-foreground transition-all p-0 flex items-center justify-center border-none shadow-none"
                                             disabled={!isNewChat && selectedConversation && (getOtherParticipant(selectedConversation.participants).is_deactivated || getOtherParticipant(selectedConversation.participants).is_deleted)}
                                             onClick={() => fileInputRef.current?.click()}
                                         >
                                             <Paperclip className="w-5 h-5" />
                                         </Button>
                                     </div>
-                                    <div className="flex-1 flex items-center bg-secondary/50 rounded-2xl px-4 py-2 min-h-[44px] border border-transparent focus-within:border-primary/30 transition-all">
+                                    <div className="flex-1 flex items-center min-h-[40px]">
                                         <TextareaAutosize
                                             id="messaging-textarea"
                                             value={messageInput}
@@ -760,17 +872,23 @@ const MessagingUI: React.FC = () => {
                                                 }
                                             }}
                                             disabled={!isNewChat && selectedConversation && (getOtherParticipant(selectedConversation.participants).is_deactivated || getOtherParticipant(selectedConversation.participants).is_deleted)}
-                                            placeholder={(!isNewChat && selectedConversation && (getOtherParticipant(selectedConversation.participants).is_deactivated || getOtherParticipant(selectedConversation.participants).is_deleted)) ? "Account deactivated" : "Type a message..."}
-                                            className="w-full !bg-transparent !border-none !p-0 !shadow-none text-sm resize-none focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed leading-relaxed block"
+                                            placeholder={(!isNewChat && selectedConversation && (getOtherParticipant(selectedConversation.participants).is_deactivated || getOtherParticipant(selectedConversation.participants).is_deleted)) ? "Account deactivated" : "Message..."}
+                                            className="w-full bg-transparent border-none p-0 !shadow-none text-sm resize-none focus:outline-none focus:ring-0 disabled:opacity-50 disabled:cursor-not-allowed leading-relaxed block overflow-hidden placeholder:text-muted-foreground/70"
+                                            maxRows={5}
                                         />
                                     </div>
                                     <div className="flex-shrink-0">
                                         <Button
                                             type="submit"
                                             disabled={(!messageInput.trim() && !selectedMedia) || uploadingMedia || (!isNewChat && selectedConversation && (getOtherParticipant(selectedConversation.participants).is_deactivated || getOtherParticipant(selectedConversation.participants).is_deleted))}
-                                            className="rounded-full h-10 w-10 p-0 flex items-center justify-center bg-primary hover:bg-primary/90 shadow-glow transition-all border-none"
+                                            className={cn(
+                                                "rounded-full h-10 w-10 p-0 flex items-center justify-center transition-all border-none transform",
+                                                messageInput.trim() || selectedMedia
+                                                    ? "bg-primary text-primary-foreground hover:bg-primary/90 shadow-glow scale-100"
+                                                    : "bg-secondary text-muted-foreground scale-95 opacity-50"
+                                            )}
                                         >
-                                            {uploadingMedia ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
+                                            {uploadingMedia ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className={cn("w-4 h-4", (messageInput.trim() || selectedMedia) ? "translate-x-0.5" : "")} />}
                                         </Button>
                                     </div>
                                 </form>
@@ -778,13 +896,19 @@ const MessagingUI: React.FC = () => {
                         )}
                     </>
                 ) : (
-                    <div className="text-center">
-                        <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
-                            <MessageSquare className="w-10 h-10 text-primary" />
-                        </div>
-                        <h2 className="text-2xl font-bold text-foreground mb-2">Your Messages</h2>
-                        <p className="max-w-xs mx-auto">Send private photos and messages to a friend or group.</p>
-                        <Button className="mt-6 rounded-full px-8 font-bold" onClick={() => setShowSearch(true)}>Send Message</Button>
+                    <div className="flex flex-col items-center justify-center h-full text-center">
+                        <motion.div
+                            initial={{ scale: 0.8, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            className="w-24 h-24 bg-gradient-to-tr from-primary/20 to-primary/5 rounded-full flex items-center justify-center mx-auto mb-6 shadow-glow border border-primary/20"
+                        >
+                            <MessageSquare className="w-12 h-12 text-primary" />
+                        </motion.div>
+                        <h2 className="text-3xl font-bold font-display text-foreground mb-3">Your Messages</h2>
+                        <p className="max-w-sm mx-auto text-muted-foreground px-4">Send private photos and messages to a friend or group instantly.</p>
+                        <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
+                            <Button className="mt-8 rounded-full px-8 font-bold shadow-glow text-md py-6" onClick={() => setShowSearch(true)}>Send Message</Button>
+                        </motion.div>
                     </div>
                 )}
             </div>
@@ -868,16 +992,33 @@ const MessagingUI: React.FC = () => {
     );
 };
 
+interface TextareaAutosizeProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
+    maxRows?: number;
+}
+
 // Simple auto-resizing textarea component
-const TextareaAutosize = (props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) => {
+const TextareaAutosize = ({ maxRows, ...props }: TextareaAutosizeProps) => {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
 
     useEffect(() => {
         if (textareaRef.current) {
             textareaRef.current.style.height = 'auto';
             textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
+
+            if (maxRows) {
+                // Approximate line height for text-sm with leading-relaxed
+                const lineHeight = 24;
+                const maxHeight = (maxRows * lineHeight) + 16; // Adding some padding allowance
+
+                if (textareaRef.current.scrollHeight > maxHeight) {
+                    textareaRef.current.style.height = `${maxHeight}px`;
+                    textareaRef.current.style.overflowY = 'auto';
+                } else {
+                    textareaRef.current.style.overflowY = 'hidden';
+                }
+            }
         }
-    }, [props.value]);
+    }, [props.value, maxRows]);
 
     return (
         <textarea
