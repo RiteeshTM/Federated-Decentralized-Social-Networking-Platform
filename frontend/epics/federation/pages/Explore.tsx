@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { TrendingUp, Clock, Loader2, AlertCircle } from "lucide-react";
+import { TrendingUp, Clock, Loader2, AlertCircle, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState, useEffect } from "react";
 import { COMMUNITIES, DEFAULT_COMMUNITY } from "../../../src/config/communities";
@@ -9,12 +9,13 @@ import type { Post } from "../../content-sharing/types";
 import { useAuthStore } from "../../identity/store/authStore";
 
 const tabs = [
+  { id: "for-you", name: "For You", icon: Sparkles },
   { id: "trending", name: "Trending", icon: TrendingUp },
   { id: "recent", name: "Recent", icon: Clock },
 ];
 
 const Explore = () => {
-  const [activeTab, setActiveTab] = useState("trending");
+  const [activeTab, setActiveTab] = useState("for-you");
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -46,11 +47,20 @@ const Explore = () => {
     if (activeTab === "trending") {
       if (posts.length === 0) return [];
 
-      const interactions = posts.map(p => p.like_count + p.comment_count);
+      const getInteractions = (p: Post) => p.like_count + p.comment_count;
+
+      const interactions = posts.map(getInteractions);
       const totalCombinedInteraction = interactions.reduce((sum, count) => sum + count, 0);
       const averageInteraction = totalCombinedInteraction / posts.length;
 
-      return posts.filter(post => (post.like_count + post.comment_count) > averageInteraction);
+      // Filter: Must be above average AND have at least 2 interactions (likes+comments)
+      // This prevents 1-like posts from trending if the average is very low (e.g. 0.02)
+      return posts
+        .filter(post => {
+          const count = getInteractions(post);
+          return count > averageInteraction && count > 1;
+        })
+        .sort((a, b) => getInteractions(b) - getInteractions(a));
     }
 
     if (activeTab === "recent") {
@@ -62,6 +72,11 @@ const Explore = () => {
           return (now - postTime) < SIX_HOURS_IN_MS;
         })
         .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    }
+
+    if (activeTab === "for-you") {
+      // Backend already sorts by recommendation for 'public' feed when logged in
+      return posts;
     }
 
     return posts;
@@ -76,7 +91,7 @@ const Explore = () => {
           <div className="max-w-2xl mx-auto">
             {/* Header */}
             <div className="mb-8">
-              <h1 className="font-display text-3xl font-bold mb-2">
+              <h1 className="font-display text-4xl md:text-5xl font-bold mb-3">
                 Explore in <span className="text-gradient-teal">{community.name}</span>
               </h1>
               <p className="text-muted-foreground">

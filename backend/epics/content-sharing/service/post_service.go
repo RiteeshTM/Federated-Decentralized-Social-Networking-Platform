@@ -19,6 +19,7 @@ import (
 	"time"
 
 	fedModels "federated-social/backend/epics/federation/models"
+	recService "federated-social/backend/epics/recommendations/service"
 
 	"go.mongodb.org/mongo-driver/bson/primitive"
 )
@@ -61,6 +62,7 @@ type PostService struct {
 	reportRepo        *reportRepo.ReportRepository
 	blockService      *safetyService.BlockService
 	federationService *federationService.FederationService
+	recService        *recService.RecommenderService
 }
 
 func NewPostService() *PostService {
@@ -69,14 +71,17 @@ func NewPostService() *PostService {
 		fedService = federationService.NewFederationService()
 	}
 
+	postRepo := repository.NewPostRepository()
+
 	return &PostService{
-		postRepo:          repository.NewPostRepository(),
+		postRepo:          postRepo,
 		followRepo:        repository.NewFollowRepository(),
 		searchRepo:        repository.NewSearchRepository(),
 		notificationRepo:  repository.NewNotificationRepository(),
 		reportRepo:        reportRepo.NewReportRepository(),
 		blockService:      safetyService.NewBlockService(safetyRepo.NewBlockRepository()),
 		federationService: fedService,
+		recService:        recService.NewRecommenderService(postRepo),
 	}
 }
 
@@ -97,6 +102,7 @@ func NewPostServiceWithDeps(
 		reportRepo:        reportRepo,
 		blockService:      blockService,
 		federationService: fedService,
+		recService:        recService.NewRecommenderService(postRepo),
 	}
 }
 
@@ -260,6 +266,15 @@ func (s *PostService) GetFeed(ctx context.Context, userID primitive.ObjectID, li
 			}
 		}
 
+		// Apply recommendations if user is logged in
+		if !userID.IsZero() {
+			interests, err := s.recService.GetUserInterests(ctx, userID)
+			if err == nil && len(interests) > 0 {
+				log.Printf("DEBUG GetFeed: Prioritizing posts based on interests for user %v", userID)
+				filteredPosts = s.recService.PrioritizePosts(filteredPosts, interests)
+			}
+		}
+
 		finalPosts, _ = s.enrichPosts(ctx, filteredPosts, userID)
 	}
 
@@ -307,11 +322,12 @@ func (s *PostService) enrichRemotePosts(ctx context.Context, posts []fedModels.R
 		// Currently RemotePost has minimal fields.
 
 		resp := dto.PostResponse{
-			ID:           p.ID,
-			Content:      p.Content,
-			AuthorID:     primitive.NilObjectID, // No local author ID
-			AuthorName:   username,
-			AuthorAvatar: avatarURL,
+			ID:                p.ID,
+			Content:           p.Content,
+			AuthorID:          primitive.NilObjectID, // No local author ID
+			AuthorName:        username,
+			AuthorDisplayName: username,
+			AuthorAvatar:      avatarURL,
 			// We don't have displayName in DTO yet? Check responses.go
 			// DTO has AuthorName. Usually DisplayName is not in DTO?
 			// Client usually uses AuthorName as username or display name?
@@ -957,6 +973,7 @@ func (s *PostService) enrichPosts(ctx context.Context, posts []models.Post, curr
 			ID:                 post.ID,
 			AuthorID:           post.AuthorID,
 			AuthorName:         author.Username,
+			AuthorDisplayName:  author.DisplayName,
 			AuthorAvatar:       author.AvatarURL,
 			Content:            post.Content,
 			MediaURL:           post.MediaURL,

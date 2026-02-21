@@ -21,7 +21,7 @@ export default {
 		extend: {
 			fontFamily: {
 				sans: [
-					'DM Sans',
+					'Syne',
 					'system-ui',
 					'sans-serif'
 				],
