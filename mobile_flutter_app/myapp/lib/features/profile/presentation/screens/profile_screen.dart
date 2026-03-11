@@ -213,9 +213,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 ElevatedButton(
-                  onPressed: () => ref
-                      .read(profileProviderFamily(widget.userId).notifier)
-                      .toggleFollow(),
+                  onPressed: () async {
+                    final success = await ref
+                        .read(profileProviderFamily(widget.userId).notifier)
+                        .toggleFollow();
+                    if (success && mounted) {
+                      ref.invalidate(followersProvider(widget.userId));
+                    }
+                  },
                   style: state.isFollowing
                       ? ElevatedButton.styleFrom(
                           backgroundColor: AppColors.grey300,

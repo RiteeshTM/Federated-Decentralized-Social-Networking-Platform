@@ -83,7 +83,19 @@ class ProfileNotifier extends StateNotifier<ProfileState> {
     if (state.user == null) return false;
 
     final wasFollowing = state.isFollowing;
-    state = state.copyWith(isFollowing: !wasFollowing);
+    final currentCount = state.user!.followersCount ?? 0;
+    
+    final updatedUser = state.user!.copyWith(
+      isFollowing: !wasFollowing,
+      followersCount: wasFollowing 
+          ? (currentCount > 0 ? currentCount - 1 : 0) 
+          : currentCount + 1,
+    );
+
+    state = state.copyWith(
+      isFollowing: !wasFollowing,
+      user: updatedUser,
+    );
 
     try {
       if (wasFollowing) {
@@ -93,7 +105,14 @@ class ProfileNotifier extends StateNotifier<ProfileState> {
       }
       return true;
     } catch (e) {
-      state = state.copyWith(isFollowing: wasFollowing, error: e.toString());
+      state = state.copyWith(
+        isFollowing: wasFollowing, 
+        user: state.user!.copyWith(
+          isFollowing: wasFollowing,
+          followersCount: currentCount,
+        ),
+        error: e.toString(),
+      );
       return false;
     }
   }
